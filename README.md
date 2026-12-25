@@ -7,6 +7,7 @@ Reverse-engineering notes and verified protocol documentation for an iCatchTek-b
 | Item | Value |
 | --- | --- |
 | Camera Wi-Fi SSID | `ActionCam_395568` |
+| Camera Model / Firmware | `GA420` / `V3.1.0.4-B` (`G:\SPHOST.BRN`) |
 | Camera IP / Gateway | `192.168.1.1` (`/24`, client assigned `192.168.1.10`) |
 | Open TCP Ports | `554` (RTSP), `15740` (PTP/IP) |
 | Companion Android App | `com.icatchtek.app.ismartdv2` (`V1.2.4`, `versionCode=37`) |
@@ -27,6 +28,7 @@ Verified stream properties (`ffprobe`): `h264`, `640x360`, `30/1` fps (VAAPI har
 ## Documentation Index
 
 - [docs/protocol.md](docs/protocol.md) — Network scan, PTP/IP handshake & vendor init, RTSP endpoints, SDP, and playback observations.
+- [docs/ga420-properties.md](docs/ga420-properties.md) — Live PTP/IP dump of all 56 properties, 28 opcodes, and 9 events on `GA420` (`V3.1.0.4-B`).
 - [docs/apk-analysis.md](docs/apk-analysis.md) — `com.icatchtek.app.ismartdv2` native libraries, permissions, and key DEX classes.
 - [docs/open-questions.md](docs/open-questions.md) — Unverified details and next steps to investigate.
 
