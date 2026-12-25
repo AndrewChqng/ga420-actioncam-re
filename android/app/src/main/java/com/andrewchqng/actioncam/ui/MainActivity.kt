@@ -12,9 +12,12 @@ import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
 import android.view.Gravity
+import android.view.SurfaceHolder
+import android.view.SurfaceView
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -32,6 +35,7 @@ import com.andrewchqng.actioncam.ptp.PtpIpClient
 import com.andrewchqng.actioncam.ptp.PtpPropDesc
 import com.andrewchqng.actioncam.ptp.PtpStorageInfo
 import com.andrewchqng.actioncam.ptp.PtpValue
+import com.andrewchqng.actioncam.rtsp.RtspH264Player
 import com.google.android.material.switchmaterial.SwitchMaterial
 import java.util.concurrent.Executors
 
@@ -39,6 +43,10 @@ class MainActivity : AppCompatActivity() {
 
     private val executor = Executors.newSingleThreadExecutor()
     private var client: PtpIpClient? = null
+    private var rtspPlayer: RtspH264Player? = null
+    private var previewRequested: Boolean = false
+    private var surfaceReady: Boolean = false
+    private var pendingPermAction: (() -> Unit)? = null
     private var loadedProps: List<PtpPropDesc> = emptyList()
     private var storages: List<PtpStorageInfo> = emptyList()
     private var lastSyncSummary: String? = null
@@ -48,8 +56,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var hostInput: EditText
     private lateinit var portInput: EditText
     private lateinit var connectBtn: Button
+    private lateinit var previewBtn: Button
     private lateinit var refreshBtn: Button
     private lateinit var syncTimeBtn: Button
+    private lateinit var previewContainer: FrameLayout
+    private lateinit var previewSurface: SurfaceView
+    private lateinit var previewStatusText: TextView
     private lateinit var autoSyncSwitch: SwitchMaterial
     private lateinit var showVendorSwitch: SwitchMaterial
     private lateinit var searchInput: EditText
@@ -61,8 +73,10 @@ class MainActivity : AppCompatActivity() {
     private val localNetPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
+        val action = pendingPermAction
+        pendingPermAction = null
         if (granted) {
-            connectAndLoadInternal()
+            action?.invoke()
         } else {
             statusText.text = "Local network permission denied — required on Android 17+ to reach 192.168.1.1"
         }
@@ -76,8 +90,12 @@ class MainActivity : AppCompatActivity() {
         hostInput = findViewById(R.id.hostInput)
         portInput = findViewById(R.id.portInput)
         connectBtn = findViewById(R.id.connectBtn)
+        previewBtn = findViewById(R.id.previewBtn)
         refreshBtn = findViewById(R.id.refreshBtn)
         syncTimeBtn = findViewById(R.id.syncTimeBtn)
+        previewContainer = findViewById(R.id.previewContainer)
+        previewSurface = findViewById(R.id.previewSurface)
+        previewStatusText = findViewById(R.id.previewStatusText)
         autoSyncSwitch = findViewById(R.id.autoSyncSwitch)
         showVendorSwitch = findViewById(R.id.showVendorSwitch)
         searchInput = findViewById(R.id.searchInput)
@@ -92,8 +110,21 @@ class MainActivity : AppCompatActivity() {
         connectBtn.setOnClickListener {
             if (client?.isConnected == true) disconnect() else connectAndLoad()
         }
+        previewBtn.setOnClickListener { togglePreview() }
         refreshBtn.setOnClickListener { refreshAllProps() }
         syncTimeBtn.setOnClickListener { syncTimeNow() }
+
+        previewSurface.holder.addCallback(object : SurfaceHolder.Callback {
+            override fun surfaceCreated(holder: SurfaceHolder) {
+                surfaceReady = true
+                if (previewRequested) startRtspStream()
+            }
+            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
+            override fun surfaceDestroyed(holder: SurfaceHolder) {
+                surfaceReady = false
+                stopRtspStream()
+            }
+        })
 
         autoSyncSwitch.setOnCheckedChangeListener { _, checked ->
             prefs.edit().putBoolean("auto_sync", checked).apply()
@@ -109,14 +140,81 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
+    override fun onPause() {
+        super.onPause()
+        if (previewRequested) {
+            stopRtspStream()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (previewRequested && surfaceReady && rtspPlayer == null) {
+            startRtspStream()
+        }
+    }
+
     override fun onDestroy() {
         super.onDestroy()
+        stopRtspStream()
         val existing = client
         client = null
         executor.execute {
             runCatching { existing?.close() }
         }
         executor.shutdown()
+    }
+
+    private fun ensureLocalNetworkPermission(action: () -> Unit) {
+        if (Build.VERSION.SDK_INT >= 37) {
+            val granted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.ACCESS_LOCAL_NETWORK,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                pendingPermAction = action
+                localNetPermissionLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+                return
+            }
+        }
+        action()
+    }
+
+    private fun togglePreview() {
+        if (previewRequested) {
+            previewRequested = false
+            stopRtspStream()
+            previewContainer.visibility = View.GONE
+            previewBtn.text = "Preview"
+        } else {
+            ensureLocalNetworkPermission {
+                previewRequested = true
+                previewContainer.visibility = View.VISIBLE
+                previewBtn.text = "Hide"
+                previewStatusText.text = "Starting preview..."
+                if (surfaceReady) startRtspStream()
+            }
+        }
+    }
+
+    private fun startRtspStream() {
+        stopRtspStream()
+        val host = hostInput.text.toString().trim().ifEmpty { "192.168.1.1" }
+        val url = "rtsp://$host:554/H264?W=640&H=360&FPS=30&BR=5000000"
+        val (factory, _) = WifiNetworkHelper.getWifiSocketFactory(this)
+        val player = RtspH264Player(
+            socketFactory = factory,
+            url = url,
+            surface = previewSurface.holder.surface,
+            onStatus = { msg -> runOnUiThread { previewStatusText.text = msg } },
+        )
+        rtspPlayer = player
+        player.start()
+    }
+
+    private fun stopRtspStream() {
+        rtspPlayer?.stop()
+        rtspPlayer = null
     }
 
     private fun setBusy(busy: Boolean) {
@@ -128,17 +226,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun connectAndLoad() {
-        if (Build.VERSION.SDK_INT >= 37) {
-            val granted = ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.ACCESS_LOCAL_NETWORK,
-            ) == PackageManager.PERMISSION_GRANTED
-            if (!granted) {
-                localNetPermissionLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
-                return
-            }
-        }
-        connectAndLoadInternal()
+        ensureLocalNetworkPermission { connectAndLoadInternal() }
     }
 
     private fun connectAndLoadInternal() {

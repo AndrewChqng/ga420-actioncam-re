@@ -1,6 +1,13 @@
 <resources>
-    <style name="Theme.ActionCamControl" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="Theme.ActionCamControl" parent="Theme.Material3.Light.NoActionBar">
         <item name="colorPrimary">#006A6A</item>
-        <item name="colorSecondary">#4A6363</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#B2EFEF</item>
+        <item name="colorOnPrimaryContainer">#002020</item>
+        <item name="colorSecondary">#3B6666</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorSurface">#F7FAFA</item>
+        <item name="colorOnSurface">#171D1D</item>
+        <item name="colorOutline">#6F7979</item>
     </style>
 </resources>

@@ -63,6 +63,14 @@
             android:text="@string/connect" />
 
         <Button
+            android:id="@+id/previewBtn"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:text="Preview" />
+
+        <Button
             android:id="@+id/refreshBtn"
             style="?attr/materialButtonOutlinedStyle"
             android:layout_width="wrap_content"
@@ -78,30 +86,57 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
             android:enabled="false"
-            android:text="@string/sync_time" />
+            android:text="Sync" />
     </LinearLayout>
+
+    <FrameLayout
+        android:id="@+id/previewContainer"
+        android:layout_width="match_parent"
+        android:layout_height="210dp"
+        android:layout_marginTop="8dp"
+        android:background="#000000"
+        android:visibility="gone">
+
+        <SurfaceView
+            android:id="@+id/previewSurface"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <TextView
+            android:id="@+id/previewStatusText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|start"
+            android:layout_margin="6dp"
+            android:background="#AA000000"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="3dp"
+            android:text="Starting preview..."
+            android:textColor="#FFFFFF"
+            android:textSize="11sp" />
+    </FrameLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:orientation="horizontal"
-        android:gravity="center_vertical">
+        android:orientation="vertical">
 
         <com.google.android.material.switchmaterial.SwitchMaterial
             android:id="@+id/autoSyncSwitch"
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
             android:checked="true"
+            android:minHeight="36dp"
             android:text="@string/auto_sync_time"
             android:textSize="12sp" />
 
         <com.google.android.material.switchmaterial.SwitchMaterial
             android:id="@+id/showVendorSwitch"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:checked="true"
+            android:minHeight="36dp"
             android:text="@string/show_vendor"
             android:textSize="12sp" />
     </LinearLayout>
@@ -110,7 +145,7 @@
         android:id="@+id/searchInput"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="2dp"
         android:hint="Filter properties (name or 0x hex)..."
         android:inputType="text"
         android:singleLine="true"

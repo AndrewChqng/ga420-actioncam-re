@@ -1,0 +1,16 @@
+<resources>
+    <style name="Theme.ActionCamControl" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#4FD8D5</item>
+        <item name="colorOnPrimary">#003737</item>
+        <item name="colorPrimaryContainer">#004F4E</item>
+        <item name="colorOnPrimaryContainer">#B2EFEF</item>
+        <item name="colorSecondary">#80CBC4</item>
+        <item name="colorOnSecondary">#003737</item>
+        <item name="colorSurface">#141919</item>
+        <item name="colorOnSurface">#E1E7E7</item>
+        <item name="colorSurfaceVariant">#1E2626</item>
+        <item name="colorOnSurfaceVariant">#BAC7C7</item>
+        <item name="colorOutline">#859494</item>
+        <item name="android:colorBackground">#0F1414</item>
+    </style>
+</resources>

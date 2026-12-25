@@ -9,7 +9,7 @@ Captured live over `192.168.1.1:15740` using a read-only PTP/IP session (`Init_C
 | Product Name (`0x501e`) | `GA420` |
 | Firmware Version (`0x501f`) | `V3.1.0.4-B` |
 | Firmware Image Path (`0xd801`, `0xd83e`) | `G:\SPHOST.BRN` (Sunplus/iCatch) |
-| Camera Clock (`0x5011`) | `20261225T213326.0` (1 hour ahead of UTC at capture time) |
+| Camera Clock (`0x5011`) | `20261225T213326.0` (matches phone local UTC+1 time, ~4s drift observed before auto-sync) |
 | Storage IDs (`0x1004`) | Empty (`0` — no SD card detected during probe) |
 | `GetDeviceInfo` strings | Manufacturer/Model/Firmware/Serial all empty; `VendorExtId=0x00000000` |
 
