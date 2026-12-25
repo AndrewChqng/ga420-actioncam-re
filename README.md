@@ -34,7 +34,12 @@ Verified stream properties (`ffprobe`): `h264`, `640x360`, `30/1` fps (VAAPI har
 
 ## Android App (`android/`)
 
-Open-source Kotlin reimplementation (`com.andrewchqng.actioncam`) that connects directly over PTP/IP (`15740/TCP`), dynamically loads every property descriptor and allowed option (`Enum`, `Range`, `String`, `RO`/`RW`) from the camera, verifies writes via readback (warning when firmware clamps values), locks firmware path properties (`0xD801`/`0xD83E`) for safety, and can automatically sync the camera clock (`0x5011`) from the phone on connect.
+Open-source Kotlin reimplementation (`com.andrewchqng.actioncam`) with:
+
+- **Dynamic Settings** over PTP/IP (`15740/TCP`, Wi-Fi network-bound) — loads every property descriptor and allowed option (`Enum`, `Range`, `String`, `RO`/`RW`) live from the camera, verifies writes via readback (warning on firmware clamping), and locks firmware path properties (`0xD801`/`0xD83E`) for safety.
+- **Auto Clock Sync** — automatically syncs `0x5011` (`CAMERA_DATE`) from the phone's local clock on connect (toggleable) plus a manual **Sync** button.
+- **Live Preview** — pure-Kotlin RTSP-over-TCP + RFC 6184 H.264 player feeding Android `MediaCodec` hardware decoding into an inline `SurfaceView` (`640x368 @ ~30 fps` verified on hardware, zero extra dependencies).
+- **Files Browser** — lists camera SD card files (`GetObjectHandles`/`GetObjectInfo`), lazily loads and caches thumbnails (`GetThumb`), streams downloads directly to `MediaStore` (`DCIM/ActionCam` or `Downloads/ActionCam`) with progress bar, supports Save & Open (`ACTION_VIEW`) and confirmed delete (`DeleteObject`).
 
 Build & install:
 

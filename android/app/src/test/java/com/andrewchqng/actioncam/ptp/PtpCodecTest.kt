@@ -59,4 +59,36 @@ class PtpCodecTest {
         assertTrue(PropertyCatalog.isSafetyLocked(0xD83E))
         assertTrue(PropertyCatalog.isSafetyLocked(0xD801))
     }
+
+    @Test
+    fun parsesObjectInfo() {
+        val fname = PtpCodec.writeString("FILE0001.MP4")
+        val cdate = PtpCodec.writeString("20261225T214500")
+        val buf = ByteBuffer.allocate(52 + fname.size + cdate.size).order(ByteOrder.LITTLE_ENDIAN)
+        buf.putInt(0x00010001) // storageId
+        buf.putShort(0xB982.toShort()) // MP4
+        buf.putShort(0) // protection
+        buf.putInt(12_345_678) // size
+        buf.putShort(0x3801.toShort()) // thumb fmt JPEG
+        buf.putInt(4096) // thumb size
+        buf.putInt(160) // thumb w
+        buf.putInt(120) // thumb h
+        buf.putInt(1920) // img w
+        buf.putInt(1080) // img h
+        buf.putInt(0) // bit depth
+        buf.putInt(0) // parent
+        buf.putShort(0) // assoc type
+        buf.putInt(0) // assoc desc
+        buf.putInt(1) // seq
+        buf.put(fname)
+        buf.put(cdate)
+
+        val info = PtpCodec.parseObjectInfo(0x10L, buf.array())!!
+        assertEquals("FILE0001.MP4", info.filename)
+        assertEquals(12_345_678L, info.sizeBytes)
+        assertTrue(info.isVideo)
+        assertEquals("video/mp4", info.mimeType)
+        assertEquals(1920L, info.imagePixWidth)
+        assertEquals(1080L, info.imagePixHeight)
+    }
 }

@@ -116,6 +116,117 @@ class PtpIpClient(
         }
     }
 
+    fun listFiles(): Pair<List<PtpStorageInfo>, List<PtpObjectInfo>> {
+        val storages = getStorageInfos()
+        val files = ArrayList<PtpObjectInfo>()
+        for (st in storages) {
+            val (hRc, hBytes) = commandNoData(
+                PtpCodec.OP_GET_OBJECT_HANDLES,
+                intArrayOf(st.storageId.toInt(), 0, 0),
+            )
+            if (hRc != PtpCodec.RC_OK) continue
+            val handles = PtpCodec.parseObjectHandles(hBytes)
+            for (handle in handles) {
+                val (iRc, iBytes) = commandNoData(PtpCodec.OP_GET_OBJECT_INFO, intArrayOf(handle.toInt()))
+                if (iRc == PtpCodec.RC_OK) {
+                    val info = PtpCodec.parseObjectInfo(handle, iBytes)
+                    if (info != null && !info.isFolder) {
+                        files += info
+                    }
+                }
+            }
+        }
+        files.sortWith(compareByDescending<PtpObjectInfo> { it.captureDate }.thenByDescending { it.handle })
+        return storages to files
+    }
+
+    fun getThumbnail(handle: Long): ByteArray? {
+        val (rc, bytes) = commandNoData(PtpCodec.OP_GET_THUMB, intArrayOf(handle.toInt()))
+        return if (rc == PtpCodec.RC_OK && bytes.isNotEmpty()) bytes else null
+    }
+
+    /**
+     * Streams a camera object directly into [out] packet-by-packet without buffering the
+     * whole file in RAM (supports multi-GB video files in single End_Data packets).
+     */
+    fun downloadObject(
+        handle: Long,
+        out: OutputStream,
+        totalHint: Long = 0L,
+        onProgress: (Long, Long) -> Unit = { _, _ -> },
+    ): Int {
+        val cIn = cmdIn ?: throw PtpException("Not connected")
+        val cOut = cmdOut ?: throw PtpException("Not connected")
+        val tid = transactionId++
+
+        val body = ByteBuffer.allocate(14)
+            .order(ByteOrder.LITTLE_ENDIAN)
+            .putInt(1)
+            .putShort(PtpCodec.OP_GET_OBJECT.toShort())
+            .putInt(tid)
+            .putInt(handle.toInt())
+            .array()
+        sendPacket(cOut, PKT_CMD_REQ, body)
+
+        var expectedTotal = totalHint
+        var written = 0L
+        var lastReportMs = 0L
+        val chunk = ByteArray(64 * 1024)
+
+        while (true) {
+            val hdr = readExact(cIn, 8)
+            val bb = ByteBuffer.wrap(hdr).order(ByteOrder.LITTLE_ENDIAN)
+            val pktLen = bb.int.toLong() and 0xFFFFFFFFL
+            val pt = bb.int
+            val bodyLen = (pktLen - 8L).coerceAtLeast(0L)
+            when (pt) {
+                PKT_START_DATA -> {
+                    val bd = readExact(cIn, bodyLen.toInt())
+                    if (bd.size >= 12) {
+                        val size = ByteBuffer.wrap(bd).order(ByteOrder.LITTLE_ENDIAN).getLong(4)
+                        if (size > 0L) expectedTotal = size
+                    }
+                }
+                PKT_DATA, PKT_END_DATA -> {
+                    if (bodyLen >= 4L) {
+                        readExact(cIn, 4) // skip transaction id
+                        var remaining = bodyLen - 4L
+                        while (remaining > 0L) {
+                            val toRead = minOf(remaining, chunk.size.toLong()).toInt()
+                            val n = cIn.read(chunk, 0, toRead)
+                            if (n < 0) throw EOFException("PTP/IP connection closed during download")
+                            out.write(chunk, 0, n)
+                            remaining -= n
+                            written += n
+                            val now = System.currentTimeMillis()
+                            if (now - lastReportMs >= 120L || remaining == 0L) {
+                                lastReportMs = now
+                                onProgress(written, expectedTotal)
+                            }
+                        }
+                    }
+                }
+                PKT_CMD_RESP -> {
+                    val bd = readExact(cIn, bodyLen.toInt())
+                    out.flush()
+                    return ByteBuffer.wrap(bd).order(ByteOrder.LITTLE_ENDIAN).short.toInt() and 0xFFFF
+                }
+                PKT_PROBE_REQ -> {
+                    if (bodyLen > 0L) readExact(cIn, bodyLen.toInt())
+                    sendPacket(cOut, PKT_PROBE_RESP, ByteArray(0))
+                }
+                else -> {
+                    throw PtpException("Unexpected PTP/IP packet type $pt during GetObject")
+                }
+            }
+        }
+    }
+
+    fun deleteObject(handle: Long): Int {
+        val (rc, _) = commandNoData(PtpCodec.OP_DELETE_OBJECT, intArrayOf(handle.toInt()))
+        return rc
+    }
+
     fun getDevicePropDesc(code: Int): PtpPropDesc {
         val (rc, bytes) = commandNoData(PtpCodec.OP_GET_DEVICE_PROP_DESC, intArrayOf(code))
         if (rc != PtpCodec.RC_OK || bytes.size < 5) {

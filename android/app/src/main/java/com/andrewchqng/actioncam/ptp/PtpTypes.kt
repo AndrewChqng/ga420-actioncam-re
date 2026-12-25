@@ -79,6 +79,41 @@ data class PtpStorageInfo(
     val freeSpaceBytes: Long,
 )
 
+data class PtpObjectInfo(
+    val handle: Long,
+    val storageId: Long,
+    val formatCode: Int,
+    val protectionStatus: Int,
+    val sizeBytes: Long,
+    val thumbFormat: Int,
+    val thumbSizeBytes: Long,
+    val imagePixWidth: Long,
+    val imagePixHeight: Long,
+    val parentHandle: Long,
+    val filename: String,
+    val captureDate: String,
+) {
+    val isFolder: Boolean get() = formatCode == 0x3001
+    private val ext: String get() = filename.substringAfterLast('.', "").lowercase()
+    val isVideo: Boolean
+        get() = formatCode in setOf(0x300A, 0x300C, 0x300D, 0xB982, 0xB984) ||
+            ext in setOf("mp4", "mov", "avi", "mkv", "3gp", "ts")
+    val isImage: Boolean
+        get() = !isVideo && (formatCode in setOf(0x3801, 0x3808, 0x380B, 0x380D) ||
+            ext in setOf("jpg", "jpeg", "png", "tif", "tiff", "dng", "raw"))
+    val mimeType: String
+        get() = when {
+            ext == "mp4" || formatCode == 0xB982 -> "video/mp4"
+            ext == "mov" -> "video/quicktime"
+            ext == "avi" || formatCode == 0x300A -> "video/x-msvideo"
+            ext == "jpg" || ext == "jpeg" || formatCode == 0x3801 || formatCode == 0x3808 -> "image/jpeg"
+            ext == "png" || formatCode == 0x380B -> "image/png"
+            isVideo -> "video/*"
+            isImage -> "image/*"
+            else -> "application/octet-stream"
+        }
+}
+
 class PtpException(message: String, val responseCode: Int? = null, cause: Throwable? = null) :
     Exception(message, cause)
 
@@ -91,9 +126,16 @@ object PtpCodec {
     const val OP_CLOSE_SESSION = 0x1003
     const val OP_GET_STORAGE_IDS = 0x1004
     const val OP_GET_STORAGE_INFO = 0x1005
+    const val OP_GET_NUM_OBJECTS = 0x1006
+    const val OP_GET_OBJECT_HANDLES = 0x1007
+    const val OP_GET_OBJECT_INFO = 0x1008
+    const val OP_GET_OBJECT = 0x1009
+    const val OP_GET_THUMB = 0x100A
+    const val OP_DELETE_OBJECT = 0x100B
     const val OP_GET_DEVICE_PROP_DESC = 0x1014
     const val OP_GET_DEVICE_PROP_VALUE = 0x1015
     const val OP_SET_DEVICE_PROP_VALUE = 0x1016
+    const val OP_GET_PARTIAL_OBJECT = 0x101B
 
     fun readString(buf: ByteBuffer): String {
         if (buf.remaining() < 1) return ""
@@ -267,5 +309,47 @@ object PtpCodec {
         val maxCap = buf.long
         val freeBytes = buf.long
         return PtpStorageInfo(storageId, maxCap, freeBytes)
+    }
+
+    fun parseObjectHandles(bytes: ByteArray): List<Long> {
+        if (bytes.size < 4) return emptyList()
+        val buf = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        return readU32Array(buf)
+    }
+
+    fun parseObjectInfo(handle: Long, bytes: ByteArray): PtpObjectInfo? {
+        if (bytes.size < 52) return null
+        val buf = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        val storageId = buf.int.toLong() and 0xFFFFFFFFL
+        val formatCode = buf.short.toInt() and 0xFFFF
+        val protectionStatus = buf.short.toInt() and 0xFFFF
+        val compressedSize = buf.int.toLong() and 0xFFFFFFFFL
+        val thumbFormat = buf.short.toInt() and 0xFFFF
+        val thumbSize = buf.int.toLong() and 0xFFFFFFFFL
+        buf.int // thumb pix width
+        buf.int // thumb pix height
+        val imgW = buf.int.toLong() and 0xFFFFFFFFL
+        val imgH = buf.int.toLong() and 0xFFFFFFFFL
+        buf.int // image bit depth
+        val parentHandle = buf.int.toLong() and 0xFFFFFFFFL
+        buf.short // association type
+        buf.int // association desc
+        buf.int // sequence number
+        val filename = readString(buf)
+        val captureDate = readString(buf)
+        return PtpObjectInfo(
+            handle = handle,
+            storageId = storageId,
+            formatCode = formatCode,
+            protectionStatus = protectionStatus,
+            sizeBytes = compressedSize,
+            thumbFormat = thumbFormat,
+            thumbSizeBytes = thumbSize,
+            imagePixWidth = imgW,
+            imagePixHeight = imgH,
+            parentHandle = parentHandle,
+            filename = filename.ifEmpty { "OBJ_%08X".format(handle) },
+            captureDate = captureDate,
+        )
     }
 }

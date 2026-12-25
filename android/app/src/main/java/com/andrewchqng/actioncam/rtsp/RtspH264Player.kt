@@ -231,7 +231,7 @@ class RtspH264Player(
                         onStatus("Live • ${width}x${height} • ${measuredFps} fps (target ${fps.toInt()})")
                     }
                 }
-                if (now - keepaliveMs >= 20_000L && sessionId != null) {
+                if (now - keepaliveMs >= 20_000L) {
                     keepaliveMs = now
                     runCatching {
                         output.write(
