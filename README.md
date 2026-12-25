@@ -1,0 +1,37 @@
+# iCatchTek Action Camera (`ActionCam_395568`) Research Notes
+
+Reverse-engineering notes and verified protocol documentation for an iCatchTek-based Wi-Fi action camera controlled by **iSmart DV2** (`com.icatchtek.app.ismartdv2`, `V1.2.4`).
+
+## Target Summary
+
+| Item | Value |
+| --- | --- |
+| Camera Wi-Fi SSID | `ActionCam_395568` |
+| Camera IP / Gateway | `192.168.1.1` (`/24`, client assigned `192.168.1.10`) |
+| Open TCP Ports | `554` (RTSP), `15740` (PTP/IP) |
+| Companion Android App | `com.icatchtek.app.ismartdv2` (`V1.2.4`, `versionCode=37`) |
+| Camera SDK Stack | iCatchTek (`libcontrol.so`, `libreliant.so`, `libpanorama_vr.so`) |
+
+## Quick Start: Live Feed Window
+
+No PTP/IP handshake is required to view the RTSP live stream:
+
+```bash
+mpv --profile=low-latency --untimed --no-cache --hwdec=auto \
+  --demuxer-lavf-o=rtsp_transport=tcp --title="ActionCam Live Feed" \
+  "rtsp://192.168.1.1:554/H264?W=640&H=360&FPS=30&BR=5000000"
+```
+
+Verified stream properties (`ffprobe`): `h264`, `640x360`, `30/1` fps (VAAPI hardware decode works on Linux via `gpu-next`).
+
+## Documentation Index
+
+- [docs/protocol.md](docs/protocol.md) — Network scan, PTP/IP handshake & vendor init, RTSP endpoints, SDP, and playback observations.
+- [docs/apk-analysis.md](docs/apk-analysis.md) — `com.icatchtek.app.ismartdv2` native libraries, permissions, and key DEX classes.
+- [docs/open-questions.md](docs/open-questions.md) — Unverified details and next steps to investigate.
+
+## Credits & Disclaimer
+
+Documentation and analysis were assisted by **Antigravity** (Google DeepMind) through live network probing (`socket` scans, RTSP `OPTIONS`/`DESCRIBE`, `ffprobe`, `mpv`, read-only PTP/IP `Init_Command_Request`) and static inspection (`unzip`, `strings`, `nm`, `readelf`, `dexdump`) of the installed `com.icatchtek.app.ismartdv2` APK.
+
+> **Disclaimer:** These notes are experimental reverse-engineering documentation generated with AI assistance. Findings reflect observed behavior on the specific camera/app build listed above and may differ across firmware or app versions. Use against your own hardware at your own risk.

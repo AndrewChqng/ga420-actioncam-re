@@ -1,0 +1,9 @@
+*.apk
+*.dex
+*.so
+*.pcap
+*.pcapng
+extracted/
+scratch/
+__pycache__/
+*.pyc
