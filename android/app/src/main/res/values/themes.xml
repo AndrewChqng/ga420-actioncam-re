@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.ActionCamControl" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">#006A6A</item>
+        <item name="colorSecondary">#4A6363</item>
+    </style>
+</resources>

@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">ActionCam Control</string>
+    <string name="default_host">192.168.1.1</string>
+    <string name="default_port">15740</string>
+    <string name="connect">Connect</string>
+    <string name="disconnect">Disconnect</string>
+    <string name="refresh">Refresh</string>
+    <string name="sync_time">Sync Time</string>
+    <string name="auto_sync_time">Auto-sync time on connect</string>
+    <string name="show_vendor">Show raw / unmapped props</string>
+    <string name="status_disconnected">Disconnected</string>
+</resources>

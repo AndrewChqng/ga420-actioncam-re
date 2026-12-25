@@ -32,6 +32,18 @@ Verified stream properties (`ffprobe`): `h264`, `640x360`, `30/1` fps (VAAPI har
 - [docs/apk-analysis.md](docs/apk-analysis.md) — `com.icatchtek.app.ismartdv2` native libraries, permissions, and key DEX classes.
 - [docs/open-questions.md](docs/open-questions.md) — Unverified details and next steps to investigate.
 
+## Android App (`android/`)
+
+Open-source Kotlin reimplementation (`com.andrewchqng.actioncam`) that connects directly over PTP/IP (`15740/TCP`), dynamically loads every property descriptor and allowed option (`Enum`, `Range`, `String`, `RO`/`RW`) from the camera, verifies writes via readback (warning when firmware clamps values), locks firmware path properties (`0xD801`/`0xD83E`) for safety, and can automatically sync the camera clock (`0x5011`) from the phone on connect.
+
+Build & install:
+
+```bash
+cd android
+./gradlew assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
 ## Credits & Disclaimer
 
 Documentation and analysis were assisted by **Antigravity** (Google DeepMind) through live network probing (`socket` scans, RTSP `OPTIONS`/`DESCRIBE`, `ffprobe`, `mpv`, read-only PTP/IP `Init_Command_Request`) and static inspection (`unzip`, `strings`, `nm`, `readelf`, `dexdump`) of the installed `com.icatchtek.app.ismartdv2` APK.
