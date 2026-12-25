@@ -66,7 +66,7 @@ Mappings come from `com.icatch.mobilecam.data.PropertyId.PropertyId`, `ICatchCam
 | `0xd616` | RO | — | `40` | `40` | `[40]` |
 | `0xd700` | RO | Camera Mode (`get camera mode from 0xD700`) | `7` | `3` | `[1, 3, 7]` |
 | `0xd704` | RO | — | `1` | `1` | `[1, 0]` |
-| `0xd720` | RW | Screen Saver (`SCREEN_SAVER`) | `60` | `0` | `[0, 60, 180, 300]` s |
+| `0xd720` | RW | Screen Saver (`SCREEN_SAVER`) | `60` | `0` | `[0, 60, 180, 300]` s (values outside enum like `5`/`10`/`15`/`30` silently clamp to `0`) |
 | `0xd723` | RW | Exposure Compensation (`EXPOSURE_COMPENSATION`) | `0` | `0` | `[0x80000002, 0x80000001, 0, 1, 2]` (sign-bit encoded `-2..+2`) |
 | `0xd724` | RW | Image Stabilization / EIS (`IMAGE_STABILIZATION`) | `0` | `0` | `[0, 1]` |
 | `0xd725` | RW | Video File Length / Loop (`VIDEO_FILE_LENGTH`) | `0` | `0` | `[0, 60, 180, 300]` s |
@@ -85,6 +85,16 @@ Mappings come from `com.icatch.mobilecam.data.PropertyId.PropertyId`, `ICatchCam
 | `0xd801` | RO | Firmware Path | `G:\SPHOST.BRN` | same | String |
 | `0xd83e` | RW | Firmware Path (writable — do not touch casually) | `G:\SPHOST.BRN` | same | String |
 | `0xd83f` | — | — | `rc=0x2002` | — | — |
+
+## Write Behavior (`SetDevicePropValue`, `0x1016`)
+
+Tested live on `0xd720` (`SCREEN_SAVER`) **without** running `ptpip_iCatch_device_verify()` (`0xD617`):
+
+- Writes **succeed** (`rc=0x2001`) directly after `OpenSession`.
+- Firmware strictly enforces the enum `[0, 60, 180, 300]` on `0xd720`:
+  - `30`, `15`, `10`, `5` → returns `0x2001`, but readback is `0` (Off)
+  - `180` → returns `0x2001`, readback is `180`
+  - `60` → restored cleanly (first attempt timed out waiting for `Cmd_Response`, but the write still applied)
 
 ## Not Advertised by GA420
 
