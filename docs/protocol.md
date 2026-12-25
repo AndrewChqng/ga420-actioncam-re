@@ -37,6 +37,44 @@ A second rapid connection attempt (after closing the first command socket withou
 
 Cleanly tearing down sessions (or waiting for camera session timeout) is required before reconnecting.
 
+### `GetDeviceInfo` (`0x1001`) & `OpenSession` (`0x1002`) — Confirmed Live
+
+Clean two-socket session (`Init_Command_Request` + `Init_Event_Request`) succeeded with `OpenSession` = `0x2001` and `CloseSession` = `0x2001`:
+
+- `StandardVersion`: `100`
+- `VendorExtensionID`: `0x00000000` (`ver=0`, `desc=""`)
+- `Manufacturer`, `Model`, `Firmware`, `Serial`: all empty (`""`, UTF-16LE null length `1`)
+- **Supported Operations (28):**
+  - Standard/MTP: `0x1001` (`GetDeviceInfo`), `0x1002` (`OpenSession`), `0x1003` (`CloseSession`), `0x1004` (`GetStorageIDs`), `0x1005` (`GetStorageInfo`), `0x1006` (`GetNumObjects`), `0x1007` (`GetObjectHandles`), `0x1008` (`GetObjectInfo`), `0x1009` (`GetObject`), `0x100a` (`GetThumb`), `0x100b` (`DeleteObject`), `0x100c` (`SendObjectInfo`), `0x100d` (`SendObject`), `0x100e` (`InitiateCapture`), `0x100f` (`FormatStore`), `0x1012` (`ResetDevice`), `0x1014` (`GetDevicePropDesc`), `0x1015` (`GetDevicePropValue`), `0x1016` (`SetDevicePropValue`), `0x101b` (`GetPartialObject`), `0x9801`, `0x9802`, `0x9803`, `0x9805`, `0x9812`
+  - Vendor: `0x9601`, `0x9602`, `0x9614` (strings in `libcontrol.so` link `0x9614` with `get device all prop desc` / `Enc verify`)
+- **Supported Events (9):** `0x4002`, `0x4003`, `0x4004`, `0x4005`, `0x4006`, `0x4008`, `0x4009`, `0x400d`, `0xc601`
+- **Supported Capture Formats (1):** `0x3801`
+- **Supported Image Formats (9):** `0x3000`, `0x3001`, `0x3006`, `0x3008`, `0x300a`, `0x300d`, `0x3801`, `0xb802`, `0xb982`
+- **Supported Device Properties (56):** `0xd407`, `0xd406`, `0x5001`, `0x5004`, `0x5015`, `0xd606`, `0xd607`, `0xd609`, `0xd615`, `0xd616`, `0x5005`, `0x5007`, `0x500a`, `0x500b`, `0x500c`, `0x500e`, `0x500f`, `0x5010`, `0x5013`, `0x5018`, `0x501a`, `0xd603`, `0xd604`, `0xd613`, `0x500d`, `0x5012`, `0x501b`, `0xd610`, `0x501e`, `0x501f`, `0xd700`, `0xd704`, `0xd720`, `0xd723`, `0xd724`, `0xd725`, `0xd726`, `0xd727`, `0xd75f`, `0xd7ab`, `0xd7ac`, `0xd7ad`, `0xd7ae`, `0xd7f0`, `0xd7fc`, `0xd7fd`, `0xd7fe`, `0xd7ff`, `0xd801`, `0xd83e`, `0xd83f`, `0xd303`, `0xd220`, `0x5003`, `0xd605`, `0x5011`
+
+### Sample Live Property Values (`GetDevicePropValue` / `0x1015`)
+
+| Property | Raw / Decoded Value | Notes |
+| --- | --- | --- |
+| `0x5001` | `0xff` | Battery level (unreported / USB-powered?) |
+| `0x5011` | `"20261225T212511.0"` | Camera clock (UTC+1 at capture time) |
+| `0xd406` | `0x010000` | MTP Session Initiator / state |
+| `0xd407` | `0x00000001` | Perceived device type |
+| `0xd605` | `"1920x1080 60"` | Configured video resolution/FPS string |
+| `0xd700` | `7` (`0x00000007`) | Camera mode |
+| `0xd7ae` | `30` (`0x0000001e`) | Streaming FPS / HEVC capability |
+| `0xd801` | `"G:\\SPHOST.BRN"` | Firmware burn image path (Sunplus/iCatchTek `SPHOST.BRN`) |
+| `0xd83e` | `"G:\\SPHOST.BRN"` | Same `SPHOST.BRN` firmware update path |
+
+`GetStorageIDs` (`0x1004`) returned `00000000` (no SD card mounted during test).
+
+### Firmware Extraction / Update Capability
+
+- **No firmware read/dump/backup command** is exposed over Wi-Fi (neither via the 28 PTP/IP ops nor RTSP).
+- `libcontrol.so` only exposes **one-way** update APIs (`updateFw`, `notifyUpdateFw`) plus `getCameraFWVersion`.
+- Properties `0xd801`/`0xd83e` (`G:\SPHOST.BRN`) identify the camera as using the **Sunplus / iCatchTek `SPHOST.BRN`** firmware update image convention.
+- To obtain the actual firmware image without exploiting the device, either source the vendor's `SPHOST.BRN` update package or read the internal SPI flash chip directly with a hardware programmer.
+
 ### iCatch Vendor Initialization & Properties
 
 Observed in `libcontrol.so` strings/symbols (not yet exercised live):
